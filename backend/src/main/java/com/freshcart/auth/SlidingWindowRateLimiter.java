@@ -30,6 +30,19 @@ public class SlidingWindowRateLimiter {
         }
     }
 
+    /** Atomically checks and records one event: true if allowed, false if the key is over its limit. */
+    public boolean tryAcquire(String key) {
+        long now = clock.millis();
+        Deque<Long> q = events.computeIfAbsent(key, k -> new ArrayDeque<>());
+        synchronized (q) {
+            prune(q, now);
+            if (q.size() >= limit) return false;
+            q.addLast(now);
+        }
+        cleanupIfLarge(now);
+        return true;
+    }
+
     public void record(String key) {
         long now = clock.millis();
         Deque<Long> q = events.computeIfAbsent(key, k -> new ArrayDeque<>());
@@ -37,6 +50,10 @@ public class SlidingWindowRateLimiter {
             prune(q, now);
             q.addLast(now);
         }
+        cleanupIfLarge(now);
+    }
+
+    private void cleanupIfLarge(long now) {
         if (events.size() > 10_000) {
             events.entrySet().removeIf(e -> {
                 synchronized (e.getValue()) {

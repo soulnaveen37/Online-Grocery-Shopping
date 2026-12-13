@@ -4,6 +4,8 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { api, ApiError, qs } from "@/lib/api";
 import type {
   Address,
+  AdminUser,
+  Role,
   AdminOrderSummary,
   AdminStats,
   Cart,
@@ -36,6 +38,7 @@ export const keys = {
   adminProducts: (p: object) => ["admin", "products", p] as const,
   adminOrders: (p: object) => ["admin", "orders", p] as const,
   adminMessages: (page: number) => ["admin", "messages", page] as const,
+  adminUsers: (p: object) => ["admin", "users", p] as const,
 };
 
 /* ------------------------------ Auth ------------------------------ */
@@ -70,8 +73,8 @@ export function useLogin() {
   return useMutation({
     mutationFn: (body: { email: string; password: string }) => api<User>("/api/auth/login", { json: body }),
     onSuccess: (user) => {
+      qc.getQueryCache().clear(); // never show a previous account's cached cart/orders/address
       qc.setQueryData(keys.me, user);
-      qc.invalidateQueries({ queryKey: keys.cart });
     },
   });
 }
@@ -81,7 +84,10 @@ export function useRegister() {
   return useMutation({
     mutationFn: (body: { name: string; email: string; password: string; phone?: string }) =>
       api<User>("/api/auth/register", { json: body }),
-    onSuccess: (user) => qc.setQueryData(keys.me, user),
+    onSuccess: (user) => {
+      qc.getQueryCache().clear();
+      qc.setQueryData(keys.me, user);
+    },
   });
 }
 
@@ -90,10 +96,8 @@ export function useLogout() {
   return useMutation({
     mutationFn: () => api<void>("/api/auth/logout", { method: "POST" }),
     onSettled: () => {
+      qc.getQueryCache().clear();
       qc.setQueryData(keys.me, null);
-      qc.removeQueries({ queryKey: keys.cart });
-      qc.removeQueries({ queryKey: ["orders"] });
-      qc.removeQueries({ queryKey: ["admin"] });
     },
   });
 }
@@ -136,6 +140,8 @@ function useCartMutation<V>(fn: (v: V) => Promise<Cart>, optimistic: (cart: Cart
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
+    // Cart writes run one at a time (no out-of-order responses) and always re-sync with the server afterwards.
+    scope: { id: "cart" },
     onMutate: async (v) => {
       await qc.cancelQueries({ queryKey: keys.cart });
       const prev = qc.getQueryData<Cart>(keys.cart);
@@ -146,6 +152,7 @@ function useCartMutation<V>(fn: (v: V) => Promise<Cart>, optimistic: (cart: Cart
       if (ctx?.prev) qc.setQueryData(keys.cart, ctx.prev);
     },
     onSuccess: (cart) => qc.setQueryData(keys.cart, cart),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.cart }),
   });
 }
 
@@ -232,6 +239,8 @@ export function useCancelOrder() {
     onSuccess: (order) => {
       qc.setQueryData(keys.order(order.id), order);
       qc.invalidateQueries({ queryKey: ["orders"] });
+      qc.invalidateQueries({ queryKey: ["products"] });
+      qc.invalidateQueries({ queryKey: ["product"] });
     },
   });
 }
@@ -294,6 +303,7 @@ export function useSaveProduct() {
       qc.invalidateQueries({ queryKey: ["admin"] });
       qc.invalidateQueries({ queryKey: ["products"] });
     },
+    onError: () => qc.invalidateQueries({ queryKey: ["admin", "products"] }),
   });
 }
 
@@ -324,6 +334,7 @@ export function useUpdateOrderStatus() {
     onSuccess: (order) => {
       qc.setQueryData(keys.order(order.id), order);
       qc.invalidateQueries({ queryKey: ["admin"] });
+      if (order.status === "CANCELLED") qc.invalidateQueries({ queryKey: ["products"] });
     },
   });
 }
@@ -341,5 +352,32 @@ export function useMarkMessageRead() {
   return useMutation({
     mutationFn: (id: number) => api<Message>(`/api/admin/messages/${id}/read`, { method: "PATCH" }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "messages"] }),
+  });
+}
+
+export function useAdminUsers(p: { q?: string; role?: Role; page: number }) {
+  return useQuery({
+    queryKey: keys.adminUsers(p),
+    queryFn: () => api<Page<AdminUser>>(`/api/admin/users${qs({ size: 10, ...p })}`),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useChangeUserRole() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, role }: { id: number; role: Role }) => api<AdminUser>(`/api/admin/users/${id}/role`, { method: "PATCH", json: { role } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["admin", "users"] }),
+  });
+}
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { name: string; email: string; password: string; role: Role }) => api<AdminUser>("/api/admin/users", { json: body }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["admin", "users"] });
+      qc.invalidateQueries({ queryKey: keys.adminStats });
+    },
   });
 }

@@ -7,6 +7,9 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidator;
+import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.*;
 
 import javax.crypto.SecretKey;
@@ -50,9 +53,24 @@ public class JwtConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(SecretKey jwtSecretKey) {
+    JwtDecoder jwtDecoder(SecretKey jwtSecretKey, com.freshcart.user.UserRepository users) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(jwtSecretKey).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(ISSUER));
+        // Signature/issuer/expiry + "token still current": the user must exist and the token's "ver" claim must
+        // match users.token_version, so password changes and account takeovers revoke older tokens immediately.
+        OAuth2TokenValidator<Jwt> current = jwt -> {
+            try {
+                long ver = jwt.getClaim("ver") instanceof Number n ? n.longValue() : 0L;
+                boolean ok = users.findById(Long.valueOf(jwt.getSubject()))
+                        .map(u -> u.getTokenVersion() == ver).orElse(false);
+                return ok ? OAuth2TokenValidatorResult.success()
+                        : OAuth2TokenValidatorResult.failure(new org.springframework.security.oauth2.core.OAuth2Error(
+                        "invalid_token", "Token has been revoked", null));
+            } catch (NumberFormatException e) {
+                return OAuth2TokenValidatorResult.failure(new org.springframework.security.oauth2.core.OAuth2Error(
+                        "invalid_token", "Bad subject", null));
+            }
+        };
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(JwtValidators.createDefaultWithIssuer(ISSUER), current));
         return decoder;
     }
 }

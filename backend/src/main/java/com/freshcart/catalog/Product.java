@@ -50,6 +50,8 @@ public class Product {
     @Version
     private long version;
 
+    public long getVersion() { return version; }
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

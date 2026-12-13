@@ -53,11 +53,13 @@ public class OrderService {
     @Transactional
     public OrderDtos.OrderDto checkout(Long userId, CheckoutRequest req) {
         String paymentRef = paymentRef(req);
+        // Lock the user row FIRST (locking read, before any plain read) so double-submitted checkouts for the same
+        // user run one after another; the second then reads the already-emptied cart instead of a stale snapshot.
+        User user = users.findByIdForUpdate(userId).orElseThrow(() -> ApiException.unauthorized("Account not found."));
         List<CartItem> cart = cartItems.findByUserIdOrderByIdAsc(userId);
         if (cart.isEmpty()) {
             throw ApiException.badRequest("Your cart is empty.");
         }
-        User user = users.findById(userId).orElseThrow(() -> ApiException.unauthorized("Account not found."));
 
         Map<Long, Integer> wanted = new LinkedHashMap<>();
         cart.forEach(ci -> wanted.merge(ci.getProduct().getId(), ci.getQuantity(), Integer::sum));
@@ -91,6 +93,9 @@ public class OrderService {
         order.setSubtotal(subtotal);
         order.setDeliveryFee(fee);
         order.setTotal(Money.of(subtotal.add(fee)));
+        if (req.expectedTotal() != null && Money.of(req.expectedTotal()).compareTo(order.getTotal()) != 0) {
+            throw ApiException.conflict("Some prices changed since you reviewed your cart. Please check the new total and try again.");
+        }
         var a = req.address();
         order.setAddressLine1(a.line1().trim());
         order.setAddressLine2(a.line2() == null || a.line2().isBlank() ? null : a.line2().trim());

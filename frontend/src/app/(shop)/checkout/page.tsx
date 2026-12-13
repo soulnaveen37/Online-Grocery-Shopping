@@ -95,7 +95,7 @@ function PaymentOption({ value, selected, onSelect, icon: Icon, title, desc, chi
 function CheckoutFlow() {
   const router = useRouter();
   const user = useAppSelector((s) => s.auth.user);
-  const { data: cart, isLoading } = useCart();
+  const { data: cart, isLoading, refetch: refetchCart } = useCart();
   const { data: savedAddress, isLoading: addrLoading } = useAddress();
   const saveAddress = useUpdateAddress();
   const checkout = useCheckout();
@@ -127,7 +127,7 @@ function CheckoutFlow() {
   const paymentValid =
     method === "COD" ||
     (method === "UPI" && /^[\w.-]{2,}@[a-z]{2,}$/i.test(upiId)) ||
-    (method === "CARD" && /^\d{16}$/.test(card.number.replace(/\s/g, "")) && card.name.trim().length > 1 && /^(0[1-9]|1[0-2])\/\d{2}$/.test(card.expiry) && /^\d{3}$/.test(card.cvv));
+    (method === "CARD" && /^\d{15,16}$/.test(card.number.replace(/\s/g, "")) && card.name.trim().length > 1 && /^(0[1-9]|1[0-2])\/\d{2}$/.test(card.expiry) && /^\d{3,4}$/.test(card.cvv));
 
   const placeOrder = () => {
     if (!address) return setStep(0);
@@ -137,6 +137,7 @@ function CheckoutFlow() {
         address: addr,
         phone,
         paymentMethod: method,
+        expectedTotal: cart.total,
         ...(method === "UPI" ? { upiId } : {}),
         ...(method === "CARD" ? { card: { ...card, number: card.number.replace(/\s/g, "") } } : {}),
       },
@@ -144,7 +145,8 @@ function CheckoutFlow() {
         onSuccess: (order) => router.replace(`/orders/${order.id}?placed=1`),
         onError: (e) => {
           toast.error(e instanceof ApiError ? e.message : "Couldn't place the order");
-          if (e instanceof ApiError && e.status === 409) router.push("/cart");
+          // Stock or prices changed: refresh the cart so the review step shows the real total.
+          if (e instanceof ApiError && e.status === 409) refetchCart();
         },
       },
     );
@@ -227,7 +229,7 @@ function CheckoutFlow() {
                     />
                   </Field>
                   <Field label="CVV" htmlFor="cvv">
-                    <TextInput id="cvv" type="password" inputMode="numeric" autoComplete="cc-csc" value={card.cvv} onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 3) })} placeholder="•••" />
+                    <TextInput id="cvv" type="password" inputMode="numeric" autoComplete="cc-csc" value={card.cvv} onChange={(e) => setCard({ ...card, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} placeholder="•••" />
                   </Field>
                   <p className="col-span-2 text-xs text-muted-foreground">Demo only — card details are never stored. Use any test number.</p>
                 </div>

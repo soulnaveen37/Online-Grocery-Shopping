@@ -37,6 +37,10 @@ public class User {
     @Column(name = "avatar_url")
     private String avatarUrl;
 
+    /** Incremented to invalidate every token issued before (see JwtConfig validator). */
+    @Column(name = "token_version", nullable = false)
+    private long tokenVersion;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -71,4 +75,7 @@ public class User {
     public String getAvatarUrl() { return avatarUrl; }
     public void setAvatarUrl(String avatarUrl) { this.avatarUrl = avatarUrl; }
     public Instant getCreatedAt() { return createdAt; }
+    public long getTokenVersion() { return tokenVersion; }
+    /** Revokes all previously issued tokens for this user. */
+    public void revokeTokens() { tokenVersion++; }
 }

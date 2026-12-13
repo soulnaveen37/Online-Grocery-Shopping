@@ -37,6 +37,8 @@ export type Product = {
   category: { id: number; name: string; slug: string };
   active: boolean;
   featured: boolean;
+  /** Optimistic-lock version (sent back on admin edits). */
+  version: number;
 };
 
 export type ProductDetail = Product & { related?: Product[] };
@@ -126,6 +128,8 @@ export type CheckoutInput = {
   paymentMethod: PaymentMethod;
   upiId?: string;
   card?: { number: string; name: string; expiry: string; cvv: string };
+  /** Total shown on the review step; the server refuses the order if prices changed. */
+  expectedTotal?: number;
 };
 
 export type ProductInput = {
@@ -139,6 +143,19 @@ export type ProductInput = {
   categoryId: number;
   active: boolean;
   featured: boolean;
+  version?: number;
 };
 
 export type ProductSort = "relevance" | "price_asc" | "price_desc" | "newest";
+
+export type AdminUser = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string | null;
+  role: Role;
+  provider: Provider;
+  avatarUrl: string | null;
+  orderCount: number;
+  createdAt: string;
+};

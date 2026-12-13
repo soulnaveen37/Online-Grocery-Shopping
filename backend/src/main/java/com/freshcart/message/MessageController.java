@@ -12,6 +12,11 @@ import org.springframework.web.bind.annotation.*;
 public class MessageController {
 
     private final MessageService messages;
+    /** Public form: 5 messages per minute per client, 100 per minute overall. */
+    private final com.freshcart.auth.SlidingWindowRateLimiter perClient =
+            new com.freshcart.auth.SlidingWindowRateLimiter(5, 60_000, java.time.Clock.systemUTC());
+    private final com.freshcart.auth.SlidingWindowRateLimiter overall =
+            new com.freshcart.auth.SlidingWindowRateLimiter(100, 60_000, java.time.Clock.systemUTC());
 
     public MessageController(MessageService messages) {
         this.messages = messages;
@@ -26,7 +31,10 @@ public class MessageController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public MessageDto create(@Valid @RequestBody MessageRequest req) {
+    public MessageDto create(@Valid @RequestBody MessageRequest req, jakarta.servlet.http.HttpServletRequest request) {
+        if (!perClient.tryAcquire(request.getRemoteAddr()) || !overall.tryAcquire("all")) {
+            throw com.freshcart.common.ApiException.tooManyRequests("Too many messages. Please wait a minute and try again.");
+        }
         return messages.create(req.name(), req.email(), req.subject(), req.body());
     }
 }

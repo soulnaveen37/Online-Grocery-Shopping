@@ -33,6 +33,10 @@ public interface OrderRepository extends JpaRepository<Order, Long> {
     @Query("select o.status, count(o) from Order o group by o.status")
     List<Object[]> countByStatus();
 
+    /** [userId, orderCount] rows for the given users. */
+    @Query("select o.user.id, count(o) from Order o where o.user.id in :ids group by o.user.id")
+    List<Object[]> countByUserIds(@Param("ids") java.util.Collection<Long> ids);
+
     @Query("select o from Order o where o.createdAt >= :since and o.status <> com.freshcart.order.OrderStatus.CANCELLED")
     List<Order> placedSince(@Param("since") Instant since);
 

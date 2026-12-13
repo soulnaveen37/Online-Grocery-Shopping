@@ -33,6 +33,7 @@ public class TokenService {
                 .expiresAt(now.plusSeconds(ttlSeconds))
                 .claim("email", user.getEmail())
                 .claim("roles", List.of(user.getRole().name()))
+                .claim("ver", user.getTokenVersion())
                 .build();
         return encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();
     }

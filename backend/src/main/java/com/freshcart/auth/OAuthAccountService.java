@@ -31,7 +31,15 @@ public class OAuthAccountService {
             u.setAvatarUrl(avatarUrl);
             return users.saveAndFlush(u);
         }
-        if (u.getProviderId() == null && u.getProvider() == provider) {
+        if (u.getProvider() == AuthProvider.LOCAL) {
+            // The email/password account was never email-verified, but the provider has verified the address.
+            // Treat the provider as the owner: drop the unverified password and revoke every existing session,
+            // so someone who pre-registered this email can't keep access (account pre-hijacking).
+            u.setPasswordHash(null);
+            u.setProvider(provider);
+            u.setProviderId(providerId);
+            u.revokeTokens();
+        } else if (u.getProviderId() == null && u.getProvider() == provider) {
             u.setProviderId(providerId);
         }
         if (u.getAvatarUrl() == null && avatarUrl != null) {

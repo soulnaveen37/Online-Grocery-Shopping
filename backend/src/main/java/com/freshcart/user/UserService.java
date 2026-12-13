@@ -46,7 +46,7 @@ public class UserService {
     }
 
     @Transactional
-    public void changePassword(Long id, String current, String next) {
+    public User changePassword(Long id, String current, String next) {
         User u = get(id);
         if (u.getProvider() != AuthProvider.LOCAL || u.getPasswordHash() == null) {
             throw ApiException.badRequest("Password change is only available for email/password accounts.");
@@ -55,5 +55,7 @@ public class UserService {
             throw ApiException.badRequest("Current password is incorrect.");
         }
         u.setPasswordHash(passwordEncoder.encode(next));
+        u.revokeTokens();
+        return users.saveAndFlush(u);
     }
 }

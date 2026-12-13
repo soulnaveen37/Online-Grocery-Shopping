@@ -28,7 +28,7 @@ const schema = z
     mrp: z.coerce.number<number>().positive("Must be > 0"),
     unit: z.string().trim().min(1, "e.g. 1 kg"),
     stock: z.coerce.number<number>().int("Whole number").min(0, "Can't be negative"),
-    imageUrl: z.url("Enter an image URL"),
+    imageUrl: z.url("Enter an image URL").regex(/^https:\/\/images\.unsplash\.com\//, "Use an https://images.unsplash.com/ link"),
     categoryId: z.coerce.number<number>().int().positive("Pick a category"),
     active: z.boolean(),
     featured: z.boolean(),
@@ -49,7 +49,7 @@ function ProductDialog({ product, open, onOpenChange }: { product: Product | nul
 
   const submit = f.handleSubmit((v) =>
     save.mutate(
-      { id: product?.id, input: v },
+      { id: product?.id, input: { ...v, version: product?.version } },
       {
         onSuccess: () => {
           toast.success(product ? "Product updated" : "Product created");
@@ -57,7 +57,10 @@ function ProductDialog({ product, open, onOpenChange }: { product: Product | nul
         },
         onError: (e) => {
           if (e instanceof ApiError && Object.keys(e.fieldErrors).length) Object.entries(e.fieldErrors).forEach(([k, m]) => f.setError(k as keyof Values, { message: m }));
-          else toast.error(e instanceof ApiError ? e.message : "Save failed");
+          else if (e instanceof ApiError && e.status === 409) {
+            toast.error(e.message);
+            onOpenChange(false); // list refetches with the latest stock; reopen to edit fresh values
+          } else toast.error(e instanceof ApiError ? e.message : "Save failed");
         },
       },
     ),

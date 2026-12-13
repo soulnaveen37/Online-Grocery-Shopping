@@ -20,6 +20,13 @@ public class AuthService {
     private final PasswordEncoder passwordEncoder;
     private final SlidingWindowRateLimiter loginFailures;
     private final SlidingWindowRateLimiter registrations;
+    /** Failures per account across ALL client IPs (a spoofed/rotating IP can't give unlimited guesses). */
+    private final SlidingWindowRateLimiter accountFailures = new SlidingWindowRateLimiter(10, 60_000, Clock.systemUTC());
+    /** Failures per client IP across all accounts (credential stuffing). */
+    private final SlidingWindowRateLimiter ipFailures = new SlidingWindowRateLimiter(30, 60_000, Clock.systemUTC());
+    /** Global safety valves. */
+    private final SlidingWindowRateLimiter globalFailures = new SlidingWindowRateLimiter(300, 60_000, Clock.systemUTC());
+    private final SlidingWindowRateLimiter globalRegistrations = new SlidingWindowRateLimiter(60, 60_000, Clock.systemUTC());
     private final String dummyHash;
 
     public AuthService(UserRepository users, PasswordEncoder passwordEncoder, AppProperties props) {
@@ -39,10 +46,9 @@ public class AuthService {
     @Transactional
     public User register(String name, String email, String password, String phone, String clientIp) {
         String key = "register|" + clientIp;
-        if (registrations.isLimited(key)) {
+        if (!registrations.tryAcquire(key) || !globalRegistrations.tryAcquire("all")) {
             throw ApiException.tooManyRequests("Too many sign-up attempts. Please wait a minute and try again.");
         }
-        registrations.record(key);
         String normalized = normalizeEmail(email);
         if (users.existsByEmailIgnoreCase(normalized)) {
             throw ApiException.conflict("An account with this email already exists.");
@@ -57,12 +63,16 @@ public class AuthService {
         return users.saveAndFlush(u);
     }
 
-    /** 5 failed attempts per minute per (IP, email); while limited even a correct password gets 429. */
+    /**
+     * Failed-login throttling (all windows are 1 minute): 5 per (IP, email), 10 per email from any IP, 30 per IP,
+     * 300 globally. While limited even a correct password gets 429, so the limit can't be used as an oracle.
+     */
     @Transactional(readOnly = true)
     public User login(String email, String password, String clientIp) {
         String normalized = normalizeEmail(email);
         String key = clientIp + "|" + normalized;
-        if (loginFailures.isLimited(key)) {
+        if (loginFailures.isLimited(key) || accountFailures.isLimited(normalized)
+                || ipFailures.isLimited(clientIp) || globalFailures.isLimited("all")) {
             throw ApiException.tooManyRequests("Too many login attempts. Please wait a minute and try again.");
         }
         User u = users.findByEmailIgnoreCase(normalized).orElse(null);
@@ -70,6 +80,9 @@ public class AuthService {
         boolean ok = passwordEncoder.matches(password, hash) && u != null && u.getPasswordHash() != null;
         if (!ok) {
             loginFailures.record(key);
+            accountFailures.record(normalized);
+            ipFailures.record(clientIp);
+            globalFailures.record("all");
             throw ApiException.unauthorized("Invalid email or password.");
         }
         loginFailures.reset(key);

@@ -16,8 +16,12 @@ import org.springframework.web.bind.annotation.*;
 public class UserController {
 
     private final UserService userService;
+    private final com.freshcart.auth.TokenService tokens;
+    private final com.freshcart.auth.AuthCookies cookies;
 
-    public UserController(UserService userService) {
+    public UserController(UserService userService, com.freshcart.auth.TokenService tokens, com.freshcart.auth.AuthCookies cookies) {
+        this.tokens = tokens;
+        this.cookies = cookies;
         this.userService = userService;
     }
 
@@ -50,8 +54,11 @@ public class UserController {
     }
 
     @PutMapping("/password")
-    public ResponseEntity<Void> password(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PasswordRequest req) {
-        userService.changePassword(CurrentUser.id(jwt), req.currentPassword(), req.newPassword());
+    public ResponseEntity<Void> password(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody PasswordRequest req,
+                                         jakarta.servlet.http.HttpServletResponse response) {
+        var user = userService.changePassword(CurrentUser.id(jwt), req.currentPassword(), req.newPassword());
+        // All older tokens were revoked; keep THIS session signed in with a fresh token.
+        cookies.set(response, tokens.issue(user));
         return ResponseEntity.noContent().build();
     }
 }

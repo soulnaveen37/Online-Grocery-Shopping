@@ -21,7 +21,6 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
-import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
@@ -46,7 +45,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain apiSecurity(HttpSecurity http, JwtDecoder jwtDecoder, AppProperties props,
                                     OAuth2Providers providers, OAuth2LoginHandlers oauthHandlers,
-                                    GitHubAwareOAuth2UserService oauthUserService) throws Exception {
+                                    GitHubAwareOAuth2UserService oauthUserService,
+                                    com.freshcart.user.UserRepository users) throws Exception {
         AuthenticationEntryPoint entryPoint = (req, res, ex) ->
                 ProblemDetails.write(res, HttpStatus.UNAUTHORIZED, "Authentication required.");
         AccessDeniedHandler deniedHandler = (req, res, ex) -> ProblemDetails.write(res, HttpStatus.FORBIDDEN,
@@ -57,11 +57,20 @@ public class SecurityConfig {
         // Plain (non-XOR) handler: the raw XSRF-TOKEN cookie value is accepted as the X-XSRF-TOKEN header.
         CsrfTokenRequestAttributeHandler csrfHandler = new CsrfTokenRequestAttributeHandler();
 
-        JwtGrantedAuthoritiesConverter authorities = new JwtGrantedAuthoritiesConverter();
-        authorities.setAuthoritiesClaimName("roles");
-        authorities.setAuthorityPrefix("ROLE_");
+        // Authorities come from the user's CURRENT role in the database, not the role baked into the token,
+        // so promoting or demoting an admin takes effect on their very next request.
+        // A token for a deleted user gets no authorities.
         JwtAuthenticationConverter jwtConverter = new JwtAuthenticationConverter();
-        jwtConverter.setJwtGrantedAuthoritiesConverter(authorities);
+        jwtConverter.setJwtGrantedAuthoritiesConverter(jwt -> {
+            try {
+                return users.findById(Long.valueOf(jwt.getSubject()))
+                        .<java.util.Collection<org.springframework.security.core.GrantedAuthority>>map(u ->
+                                java.util.List.of(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + u.getRole().name())))
+                        .orElse(java.util.List.of());
+            } catch (NumberFormatException e) {
+                return java.util.List.of();
+            }
+        });
 
         CookieBearerTokenResolver tokenResolver = new CookieBearerTokenResolver(jwtDecoder);
 

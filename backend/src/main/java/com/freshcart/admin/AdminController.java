@@ -1,6 +1,10 @@
 package com.freshcart.admin;
 
 import com.freshcart.catalog.CatalogService;
+import com.freshcart.common.CurrentUser;
+import com.freshcart.user.Role;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import com.freshcart.catalog.ProductDto;
 import com.freshcart.catalog.ProductRequest;
 import com.freshcart.common.PageResponse;
@@ -25,12 +29,15 @@ public class AdminController {
     private final CatalogService catalog;
     private final OrderService orders;
     private final MessageService messages;
+    private final UserAdminService userAdmin;
 
-    public AdminController(AdminStatsService stats, CatalogService catalog, OrderService orders, MessageService messages) {
+    public AdminController(AdminStatsService stats, CatalogService catalog, OrderService orders, MessageService messages,
+                           UserAdminService userAdmin) {
         this.stats = stats;
         this.catalog = catalog;
         this.orders = orders;
         this.messages = messages;
+        this.userAdmin = userAdmin;
     }
 
     public record StatusRequest(@NotNull(message = "Status is required") OrderStatus status) {
@@ -88,5 +95,26 @@ public class AdminController {
     @PatchMapping("/messages/{id}/read")
     public MessageDto markRead(@PathVariable Long id) {
         return messages.markRead(id);
+    }
+
+    @GetMapping("/users")
+    public PageResponse<UserAdminService.AdminUserDto> users(@RequestParam(required = false) String q,
+                                                             @RequestParam(required = false) Role role,
+                                                             @RequestParam(required = false) Integer page,
+                                                             @RequestParam(required = false) Integer size) {
+        return userAdmin.list(q, role, page, size);
+    }
+
+    @PostMapping("/users")
+    @ResponseStatus(HttpStatus.CREATED)
+    public UserAdminService.AdminUserDto createUser(@AuthenticationPrincipal Jwt jwt,
+                                                    @Valid @RequestBody UserAdminService.CreateUserRequest req) {
+        return userAdmin.create(CurrentUser.id(jwt), req);
+    }
+
+    @PatchMapping("/users/{id}/role")
+    public UserAdminService.AdminUserDto changeRole(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id,
+                                                    @Valid @RequestBody UserAdminService.RoleRequest req) {
+        return userAdmin.changeRole(CurrentUser.id(jwt), id, req.role());
     }
 }

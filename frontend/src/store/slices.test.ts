@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { uiReducer, openCart, closeCart, toggleCart, setMobileNav, bumpCart } from "./uiSlice";
-import { authReducer, setUser, clearUser } from "./authSlice";
+import { authReducer, setUser, clearUser, setAuthError } from "./authSlice";
 import type { User } from "@/lib/types";
 
 const user: User = { id: 1, name: "Asha", email: "a@x.in", phone: null, role: "USER", avatarUrl: null, provider: "LOCAL" };
@@ -38,5 +38,10 @@ describe("authSlice", () => {
     expect(s).toEqual({ user, status: "authenticated" });
     s = authReducer(s, clearUser());
     expect(s).toEqual({ user: null, status: "anonymous" });
+  });
+
+  it("records an error state when the session can't be checked (backend down)", () => {
+    const s = authReducer(undefined, setAuthError());
+    expect(s).toEqual({ user: null, status: "error" });
   });
 });

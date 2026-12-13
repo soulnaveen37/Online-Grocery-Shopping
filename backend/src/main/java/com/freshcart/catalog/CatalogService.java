@@ -54,8 +54,10 @@ public class CatalogService {
                         cb.like(cb.lower(root.get("description")), like, '\\')));
             }
             if (category != null && !category.isBlank()) {
-                if (category.chars().allMatch(Character::isDigit)) {
-                    ps.add(cb.equal(root.get("category").get("id"), Long.valueOf(category)));
+                Long categoryId = category.length() <= 18 && category.chars().allMatch(Character::isDigit)
+                        ? Long.valueOf(category) : null;
+                if (categoryId != null) {
+                    ps.add(cb.equal(root.get("category").get("id"), categoryId));
                 } else {
                     ps.add(cb.equal(root.get("category").get("slug"), category));
                 }
@@ -106,6 +108,9 @@ public class CatalogService {
     @Transactional
     public ProductDto update(Long id, ProductRequest req) {
         Product p = products.findById(id).orElseThrow(() -> ApiException.notFound("Product not found."));
+        if (req.version() != null && req.version() != p.getVersion()) {
+            throw ApiException.conflict("This product was changed (for example, stock sold) since you opened it. Reload and try again.");
+        }
         boolean renamed = !p.getName().equals(req.name().trim());
         apply(p, req);
         if (renamed) p.setSlug(uniqueSlug(req.name()));

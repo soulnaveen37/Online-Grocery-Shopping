@@ -20,6 +20,18 @@ A full-stack online grocery store: a **Spring Boot** REST API with **JWT + OAuth
 - Product CRUD with a hide/show toggle and a featured flag.
 - Order management with enforced status transitions: Placed → Packed → Out for delivery → Delivered, or Cancelled, which restores stock.
 - Inbox for customer messages.
+- **Customers & admins**: search everyone who has an account, promote a customer to admin, remove admin rights, or create a new admin account with a starting password.
+
+### Who can do what
+
+| Role | Can do |
+|---|---|
+| **Customer** (everyone who signs up) | Shop, cart, checkout, own orders, profile |
+| **Admin** | Everything above, plus `/admin`: products, all orders, messages, customers and admins |
+
+- The first admin comes from `ADMIN_EMAIL` / `ADMIN_PASSWORD` in `.env`. After that, admins manage admins from **Admin → Customers & admins**.
+- Role changes take effect on the user's very next request, because roles are read from the database and not from the token.
+- An admin can't change their own role, and the last admin can't be demoted.
 
 ## Tech stack
 
@@ -42,15 +54,24 @@ Browser ──► Next.js (3000) ──/api, /oauth2, /login/oauth2──► Spr
 - **Auth flow:**
   - Email login or an OAuth2 provider → the backend issues a signed **JWT** (HS256) in an `HttpOnly` cookie.
   - Every request is verified by Spring's OAuth2 Resource Server.
-  - Roles `USER` and `ADMIN` are enforced with `@PreAuthorize`.
+  - Each token carries a per-user version. Changing a password, or a social login taking over an email that was never verified, revokes all older tokens.
+  - Roles `USER` and `ADMIN` are looked up from the database on every request and enforced with `@PreAuthorize`.
 - **Security:**
   - Passwords are hashed with BCrypt.
   - CSRF protection uses a double-submit cookie.
-  - Login is rate-limited.
+  - **Login throttling** (per minute): 5 failures per IP + email, 10 per account from any IP, 30 per IP, 300 globally.
+  - Sign-up and the contact form are rate-limited.
+  - Social sign-in only trusts provider-verified emails.
   - Every input is validated, and all queries are parameterised through JPA.
-  - Secure headers are set.
-  - Stock is checked with row locks at checkout.
+  - Secure headers on API and pages, including anti-clickjacking.
+  - Open-redirect-safe `?next=` handling.
+  - **Checkout:**
+    - The user row is locked, so a double-submit can't create two orders.
+    - Product rows are locked, so stock can't oversell.
+    - The order is refused if prices changed after the customer reviewed the cart.
+  - Admin product edits use optimistic locking, so a stale form can't overwrite live stock.
   - All secrets come from environment variables.
+- **Behind a reverse proxy in production** (nginx, a load balancer): make the proxy *overwrite* `X-Forwarded-For` and `X-Forwarded-Host` so the per-IP limits see the real client IP. The per-account and global limits apply regardless.
 
 ## Run with Docker (recommended)
 
@@ -100,7 +121,9 @@ The social buttons only appear once credentials are configured. Without them, em
 2. Homepage URL: `http://localhost:3000`. Authorization callback URL: `http://localhost:3000/login/oauth2/code/github`.
 3. Put the client ID and secret in `.env` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
 
-Restart the backend. "Continue with Google / GitHub" now appears on the sign-in page. When you deploy, swap `localhost:3000` for your domain in both the provider settings and `APP_FRONTEND_URL`, and set `APP_COOKIE_SECURE=true`.
+Restart the backend. "Continue with Google / GitHub" now appears on the sign-in page.
+
+> **Note:** email/password sign-ups aren't email-verified. If someone later signs in with Google or GitHub using the same address, the provider-verified owner takes over the account. The old password stops working and existing sessions are signed out. This protects against people pre-registering someone else's email. When you deploy, swap `localhost:3000` for your domain in both the provider settings and `APP_FRONTEND_URL`, and set `APP_COOKIE_SECURE=true`.
 
 ## Tests
 

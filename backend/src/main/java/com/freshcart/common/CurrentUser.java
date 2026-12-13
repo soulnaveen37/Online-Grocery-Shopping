@@ -14,8 +14,8 @@ public final class CurrentUser {
         return Long.valueOf(jwt.getSubject());
     }
 
-    public static boolean isAdmin(Jwt jwt) {
-        Object roles = jwt.getClaim("roles");
-        return roles instanceof java.util.Collection<?> c && c.contains("ADMIN");
+    /** True when the current authentication holds ROLE_ADMIN (resolved from the database on each request). */
+    public static boolean isAdmin(org.springframework.security.core.Authentication auth) {
+        return auth != null && auth.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
     }
 }

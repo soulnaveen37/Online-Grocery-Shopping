@@ -38,15 +38,11 @@ public class GitHubAwareOAuth2UserService implements OAuth2UserService<OAuth2Use
             return user;
         }
         Map<String, Object> attrs = new HashMap<>(user.getAttributes());
-        Object email = attrs.get("email");
-        if (email == null || email.toString().isBlank()) {
-            String primary = fetchPrimaryVerifiedEmail(request.getAccessToken().getTokenValue());
-            if (primary != null) {
-                attrs.put("email", primary);
-            }
-        }
-        // GitHub only returns a public email if the user verified it, so a present email counts as verified.
-        attrs.put("email_verified", attrs.get("email") != null);
+        // Never trust the profile's public "email" field: always use the account's primary address and only when
+        // GitHub reports it as verified (scope user:email). Without one, the login is rejected downstream.
+        String primary = fetchPrimaryVerifiedEmail(request.getAccessToken().getTokenValue());
+        attrs.put("email", primary);
+        attrs.put("email_verified", primary != null);
         return new DefaultOAuth2User(user.getAuthorities(), attrs, "id");
     }
 

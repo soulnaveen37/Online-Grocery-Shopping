@@ -32,8 +32,9 @@ public class OrderController {
     }
 
     @GetMapping("/{id}")
-    public OrderDtos.OrderDto get(@AuthenticationPrincipal Jwt jwt, @PathVariable Long id) {
-        return orders.get(CurrentUser.id(jwt), CurrentUser.isAdmin(jwt), id);
+    public OrderDtos.OrderDto get(@AuthenticationPrincipal Jwt jwt, org.springframework.security.core.Authentication auth,
+                                  @PathVariable Long id) {
+        return orders.get(CurrentUser.id(jwt), CurrentUser.isAdmin(auth), id);
     }
 
     @PostMapping("/{id}/cancel")

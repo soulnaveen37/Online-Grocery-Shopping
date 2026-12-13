@@ -12,7 +12,9 @@ public record CheckoutRequest(
         @NotBlank(message = "Phone is required") @Pattern(regexp = Validation.PHONE, message = "Enter a valid phone number") String phone,
         @NotNull(message = "Payment method is required") PaymentMethod paymentMethod,
         @Pattern(regexp = "^$|^[a-zA-Z0-9._-]{2,256}@[a-zA-Z]{2,64}$", message = "Enter a valid UPI ID") String upiId,
-        @Valid Card card) {
+        @Valid Card card,
+        /** Total the customer saw on the review step; if it no longer matches current prices the order is refused. */
+        java.math.BigDecimal expectedTotal) {
 
     /** Demo card. Never persisted; only the last four digits end up in the payment reference. */
     public record Card(
