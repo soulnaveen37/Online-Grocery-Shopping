@@ -1,0 +1,4 @@
+# Used by docker-compose. All values come from the environment (.env).
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://mysql:3306/freshcart?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8}

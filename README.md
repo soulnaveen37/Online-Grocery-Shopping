@@ -1,0 +1,126 @@
+# FreshCart 🛒
+
+A full-stack online grocery store: a **Spring Boot** REST API with **JWT + OAuth2** security, a responsive **Next.js** storefront built with **shadcn/ui** and **Motion** animations, **MySQL**, and **Docker Compose**.
+
+> A rebuild of my earlier JSP/JDBC grocery project with a modern, secure architecture.
+
+## Features
+
+**Customers**
+- Browse by category, search, sort and paginate products.
+- The cart is saved to the account. Updates are optimistic, and items fly into the cart icon.
+- Checkout in 3 steps (address → payment → review), with demo Cash on Delivery, UPI and Card payments.
+- Order history, a live status timeline, a printable invoice, and self-service cancel while the order is still Placed.
+- Profile, saved address and password change.
+- Sign in with email/password, **Google** or **GitHub**.
+- Contact form.
+
+**Admins**
+- Dashboard: revenue, orders, customers, low-stock alert, a 7-day revenue chart, and orders by status.
+- Product CRUD with a hide/show toggle and a featured flag.
+- Order management with enforced status transitions: Placed → Packed → Out for delivery → Delivered, or Cancelled, which restores stock.
+- Inbox for customer messages.
+
+## Tech stack
+
+| Layer | Tech |
+|---|---|
+| Backend | Java 21, Spring Boot 4.2, Spring Web, Spring Data JPA (Hibernate), Bean Validation, **Spring Security** (OAuth2 Client + OAuth2 Resource Server / JWT), Flyway |
+| Database | MySQL 8.4 (H2 for tests and a zero-setup local profile) |
+| Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4, **shadcn/ui** (Radix), **Motion**, TanStack Query, Redux Toolkit, React Hook Form + Zod, sonner |
+| Infra | Docker, Docker Compose |
+
+## Architecture
+
+```
+Browser ──► Next.js (3000) ──/api, /oauth2, /login/oauth2──► Spring Boot (8080) ──► MySQL
+            storefront + admin         same-origin proxy           REST API + security
+```
+
+- **One Spring Boot app** (a modular monolith) with feature packages: `auth`, `user`, `catalog`, `cart`, `order`, `message`, `admin`.
+- Next.js **rewrites** proxy API and OAuth traffic, so the browser only ever talks to one origin. The auth cookie is first-party and there's no CORS.
+- **Auth flow:**
+  - Email login or an OAuth2 provider → the backend issues a signed **JWT** (HS256) in an `HttpOnly` cookie.
+  - Every request is verified by Spring's OAuth2 Resource Server.
+  - Roles `USER` and `ADMIN` are enforced with `@PreAuthorize`.
+- **Security:**
+  - Passwords are hashed with BCrypt.
+  - CSRF protection uses a double-submit cookie.
+  - Login is rate-limited.
+  - Every input is validated, and all queries are parameterised through JPA.
+  - Secure headers are set.
+  - Stock is checked with row locks at checkout.
+  - All secrets come from environment variables.
+
+## Run with Docker (recommended)
+
+1. Install and start **Docker Desktop**.
+2. Create your env file:
+   ```bash
+   cp .env.example .env
+   ```
+   Fill in `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` and `APP_JWT_SECRET` (32+ random characters, e.g. `openssl rand -base64 48`). Also fill in `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+3. Start everything:
+   ```bash
+   docker compose up --build
+   ```
+4. Open **http://localhost:3000**. Sign in with the admin credentials from `.env` to reach `/admin`.
+
+## Run locally without Docker
+
+**Backend** (needs JDK 21+). The `h2` profile uses an embedded database, so you don't need MySQL:
+
+> If `JAVA_HOME` points to an older JDK, point it at JDK 21+ for the command (e.g. `JAVA_HOME="C:/Program Files/Java/jdk-23" ./mvnw ...`).
+
+```bash
+cd backend
+# PowerShell:  $env:ADMIN_EMAIL="admin@freshcart.local"; $env:ADMIN_PASSWORD="Admin@12345"
+./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
+```
+To use MySQL instead, set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and `APP_JWT_SECRET`, and run without the profile.
+
+**Frontend** (needs Node 22+):
+```bash
+cd frontend
+npm install
+npm run dev        # http://localhost:3000, proxies to http://localhost:8080
+```
+
+## Google & GitHub sign-in (optional)
+
+The social buttons only appear once credentials are configured. Without them, email login works as normal.
+
+**Google**
+1. Go to [Google Cloud Console](https://console.cloud.google.com/) → APIs & Services → Credentials → **Create credentials → OAuth client ID** → *Web application*.
+2. Authorized redirect URI: `http://localhost:3000/login/oauth2/code/google`.
+3. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**GitHub**
+1. Go to GitHub → Settings → Developer settings → **OAuth Apps → New OAuth App**.
+2. Homepage URL: `http://localhost:3000`. Authorization callback URL: `http://localhost:3000/login/oauth2/code/github`.
+3. Put the client ID and secret in `.env` as `GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`.
+
+Restart the backend. "Continue with Google / GitHub" now appears on the sign-in page. When you deploy, swap `localhost:3000` for your domain in both the provider settings and `APP_FRONTEND_URL`, and set `APP_COOKIE_SECURE=true`.
+
+## Tests
+
+```bash
+cd backend  && ./mvnw test      # API + security + business rules (MockMvc, H2)
+cd frontend && npm test         # Redux slices, formatting, redirect safety (Vitest)
+cd frontend && npm run lint && npm run build
+```
+
+## Project structure
+
+```
+backend/    Spring Boot API: src/main/java/com/freshcart/{auth,user,catalog,cart,order,message,admin,common,config}
+            Flyway migrations in src/main/resources/db/migration
+frontend/   Next.js app: src/app (routes), src/components (ui = shadcn, motion, shop, cart, orders, admin),
+            src/hooks/queries.ts (TanStack Query), src/store (Redux Toolkit), src/lib (API client, types)
+docs/       Design spec and implementation plan
+```
+
+## Notes
+
+- Payments are **simulated**. No real gateway is called, and card details are never stored.
+- Product images come from Unsplash.
