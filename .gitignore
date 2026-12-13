@@ -1,6 +1,5 @@
 .env
 .env.*
-!.env.example
 node_modules/
 .next/
 out/
@@ -10,3 +9,10 @@ backend/data/
 .idea/
 .vscode/
 .DS_Store
+
+# local-only notes and templates (not published)
+.env.example
+docs/plans/
+docs/specs/
+frontend/AGENTS.md
+AGENTS.md

@@ -1,4 +1,4 @@
-// Mirrors the API contract in docs/plans/2026-12-13-freshcart.md
+// Mirrors the backend REST API (DTOs in backend/src/main/java/com/freshcart).
 
 export type Role = "USER" | "ADMIN";
 export type Provider = "LOCAL" | "GOOGLE" | "GITHUB";

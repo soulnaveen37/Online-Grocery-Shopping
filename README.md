@@ -101,14 +101,45 @@ Browser ──► Next.js (3000) ──/api, /oauth2, /login/oauth2──► Spr
   - All secrets come from environment variables.
 - **Behind a reverse proxy in production** (nginx, a load balancer): make the proxy *overwrite* `X-Forwarded-For` and `X-Forwarded-Host` so the per-IP limits see the real client IP. The per-account and global limits apply regardless.
 
+## Configuration (`.env`)
+
+All settings and secrets live in a `.env` file in the project root. It is git-ignored, so never commit it. Create it with this template and fill in the blanks:
+
+```properties
+# --- MySQL (Docker Compose uses these to create the database container) ---
+MYSQL_DATABASE=freshcart
+MYSQL_USER=freshcart
+MYSQL_PASSWORD=
+MYSQL_ROOT_PASSWORD=
+
+# --- Local run without Docker (the backend reads this file automatically) ---
+# The app creates the `freshcart` database on first start, so use an account that can create databases.
+SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/freshcart?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&useUnicode=true&characterEncoding=utf8
+SPRING_DATASOURCE_USERNAME=root
+SPRING_DATASOURCE_PASSWORD=
+
+# --- Security ---
+# 32+ random characters, e.g.:  openssl rand -base64 48
+APP_JWT_SECRET=
+# true when served over HTTPS
+APP_COOKIE_SECURE=false
+APP_FRONTEND_URL=http://localhost:3000
+
+# --- First admin account (created on startup) ---
+ADMIN_EMAIL=admin@freshcart.local
+ADMIN_PASSWORD=
+
+# --- OAuth2 (optional; the sign-in buttons appear only when both values are set) ---
+GOOGLE_CLIENT_ID=
+GOOGLE_CLIENT_SECRET=
+GITHUB_CLIENT_ID=
+GITHUB_CLIENT_SECRET=
+```
+
 ## Run with Docker (recommended)
 
 1. Install and start **Docker Desktop**.
-2. Create your env file:
-   ```bash
-   cp .env.example .env
-   ```
-   Fill in `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD` and `APP_JWT_SECRET` (32+ random characters, e.g. `openssl rand -base64 48`). Also fill in `ADMIN_EMAIL` and `ADMIN_PASSWORD`.
+2. Create `.env` from the template above. For Docker, fill in `MYSQL_PASSWORD`, `MYSQL_ROOT_PASSWORD`, `APP_JWT_SECRET` and `ADMIN_PASSWORD`; the `SPRING_DATASOURCE_*` lines are only used for a local run.
 3. Start everything:
    ```bash
    docker compose up --build
@@ -119,15 +150,7 @@ Browser ──► Next.js (3000) ──/api, /oauth2, /login/oauth2──► Spr
 
 **Backend with your local MySQL** (needs JDK 21+ and a running MySQL 8):
 
-1. Copy `.env.example` to `.env` in the project root and fill in:
-   ```properties
-   SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/freshcart?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
-   SPRING_DATASOURCE_USERNAME=root
-   SPRING_DATASOURCE_PASSWORD=<your MySQL root password>
-   APP_JWT_SECRET=<32+ random characters>
-   ADMIN_EMAIL=admin@freshcart.local
-   ADMIN_PASSWORD=<choose one>
-   ```
+1. Create `.env` from the [template above](#configuration-env). For a local run, fill in `SPRING_DATASOURCE_PASSWORD` (your MySQL root password), `APP_JWT_SECRET` and `ADMIN_PASSWORD`.
 2. Run it. The backend reads `../.env` automatically:
    ```bash
    cd backend
