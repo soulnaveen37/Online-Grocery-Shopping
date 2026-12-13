@@ -2,7 +2,35 @@
 
 A full-stack online grocery store: a **Spring Boot** REST API with **JWT + OAuth2** security, a responsive **Next.js** storefront built with **shadcn/ui** and **Motion** animations, **MySQL**, and **Docker Compose**.
 
-> A rebuild of my earlier JSP/JDBC grocery project with a modern, secure architecture.
+> **This branch (`freshcart-springboot-nextjs`) is a complete rewrite** of my original JSP + JDBC grocery store, which lives on the `master` branch, with a modern, secure, tested architecture.
+
+![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f) ![Next.js](https://img.shields.io/badge/Next.js-16-black) ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479a1) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ed) ![Tests](https://img.shields.io/badge/tests-72%20passing-brightgreen)
+
+## Screenshots
+
+| Storefront | Cart drawer |
+|---|---|
+| ![Home page](docs/screenshots/home.png) | ![Cart drawer](docs/screenshots/cart-drawer.png) |
+| **Checkout (3 steps)** | **Admin dashboard** |
+| ![Checkout](docs/screenshots/checkout.png) | ![Admin dashboard](docs/screenshots/admin-dashboard.png) |
+
+**On phones:** bottom tab bar, bottom-sheet cart, 2-column grid.
+
+| Home | Shop | Cart | Order |
+|---|---|---|---|
+| ![Mobile home](docs/screenshots/mobile-home.png) | ![Mobile shop](docs/screenshots/mobile-shop.png) | ![Mobile cart](docs/screenshots/mobile-cart.png) | ![Mobile order](docs/screenshots/mobile-order.png) |
+
+## What changed from the JSP version
+
+| | Original (`master`) | FreshCart (this branch) |
+|---|---|---|
+| Backend | JSP pages with SQL inside them, JDBC | Spring Boot REST API, Spring Data JPA, Flyway migrations |
+| Frontend | JSP + plain CSS | Next.js 16, Tailwind, shadcn/ui, Motion, TanStack Query, Redux Toolkit |
+| Auth | Plain-text passwords, hard-coded admin | BCrypt, JWT in an HttpOnly cookie, Google/GitHub OAuth2, roles managed in the app |
+| Security | SQL built by string concatenation, credentials in source | Parameterised queries, CSRF protection, rate limiting, secrets in `.env`, token revocation |
+| Data model | One `cart` table used as both cart and orders | Separate cart, orders, order items and status history; foreign keys and DECIMAL money |
+| Ops | Eclipse + local Tomcat | Docker Compose (MySQL + API + web), healthchecks |
+| Tests | None | 55 backend (MockMvc, including a concurrent-checkout race) and 17 frontend |
 
 ## Features
 
