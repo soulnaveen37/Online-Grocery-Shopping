@@ -2,7 +2,7 @@
 
 A full-stack online grocery store: a **Spring Boot** REST API with **JWT + OAuth2** security, a responsive **Next.js** storefront built with **shadcn/ui** and **Motion** animations, **MySQL**, and **Docker Compose**.
 
-> **This branch (`freshcart-springboot-nextjs`) is a complete rewrite** of my original JSP + JDBC grocery store, which lives on the `master` branch, with a modern, secure, tested architecture.
+> **FreshCart is a complete rewrite** of my original JSP + JDBC grocery store (kept on the `master` branch for reference), with a modern, secure, tested architecture.
 
 ![Java](https://img.shields.io/badge/Java-21-orange) ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-4.2-6db33f) ![Next.js](https://img.shields.io/badge/Next.js-16-black) ![MySQL](https://img.shields.io/badge/MySQL-8.4-4479a1) ![Docker](https://img.shields.io/badge/Docker-Compose-2496ed) ![Tests](https://img.shields.io/badge/tests-72%20passing-brightgreen)
 
