@@ -8,8 +8,13 @@ server:
 spring:
   application:
     name: freshcart
+  config:
+    # Local runs pick up secrets from the project's git-ignored .env (run from backend/ or the repo root).
+    # In Docker the file is absent and real environment variables are used instead.
+    import: "optional:file:../.env[.properties],optional:file:.env[.properties]"
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/freshcart?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8}
+    # createDatabaseIfNotExist: the app creates the `freshcart` schema on first start; Flyway then builds the tables.
+    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://localhost:3306/freshcart?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC&useUnicode=true&characterEncoding=utf8}
     username: ${SPRING_DATASOURCE_USERNAME:freshcart}
     password: ${SPRING_DATASOURCE_PASSWORD:}
   jpa:

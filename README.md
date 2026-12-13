@@ -117,16 +117,27 @@ Browser ──► Next.js (3000) ──/api, /oauth2, /login/oauth2──► Spr
 
 ## Run locally without Docker
 
-**Backend** (needs JDK 21+). The `h2` profile uses an embedded database, so you don't need MySQL:
+**Backend with your local MySQL** (needs JDK 21+ and a running MySQL 8):
+
+1. Copy `.env.example` to `.env` in the project root and fill in:
+   ```properties
+   SPRING_DATASOURCE_URL=jdbc:mysql://localhost:3306/freshcart?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+   SPRING_DATASOURCE_USERNAME=root
+   SPRING_DATASOURCE_PASSWORD=<your MySQL root password>
+   APP_JWT_SECRET=<32+ random characters>
+   ADMIN_EMAIL=admin@freshcart.local
+   ADMIN_PASSWORD=<choose one>
+   ```
+2. Run it. The backend reads `../.env` automatically:
+   ```bash
+   cd backend
+   ./mvnw spring-boot:run
+   ```
+   On first start the app creates the `freshcart` database itself (`createDatabaseIfNotExist=true`). Flyway then creates the tables and loads 8 categories and 50 products, and your admin account is created.
 
 > If `JAVA_HOME` points to an older JDK, point it at JDK 21+ for the command (e.g. `JAVA_HOME="C:/Program Files/Java/jdk-23" ./mvnw ...`).
 
-```bash
-cd backend
-# PowerShell:  $env:ADMIN_EMAIL="admin@freshcart.local"; $env:ADMIN_PASSWORD="Admin@12345"
-./mvnw spring-boot:run -Dspring-boot.run.profiles=h2
-```
-To use MySQL instead, set `SPRING_DATASOURCE_URL`, `SPRING_DATASOURCE_USERNAME`, `SPRING_DATASOURCE_PASSWORD` and `APP_JWT_SECRET`, and run without the profile.
+**No MySQL at all?** Use the embedded H2 database instead: `./mvnw spring-boot:run -Dspring-boot.run.profiles=h2`.
 
 **Frontend** (needs Node 22+):
 ```bash
